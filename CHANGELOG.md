@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 — 2026-12-11
+
+- Inspect nonlinear model structure, interval ranges, smoothness, derivative directions, and verified Jacobian rank bounds on a selected subbox.
+- Replay individual Krawczyk witnesses and check archived solve results or covering traces against their inputs.
+- Query a verified feasible-set checkpoint by focus, point, box, or projected axis. Report inner and outer projection lengths with directed bounds.
+- Compare old and revised verified checkpoints, with whole-box evidence for added, removed, and retained cells and bounded work for ambiguous cases.
+- Expose the review workflow through MoonBit, JavaScript and a separate CLI, with clean package consumer coverage.
+
 ## 0.5.3 — 2026-12-11
 
 - The JavaScript bridge rejects non-string input and non-integer session steps before applying any work.

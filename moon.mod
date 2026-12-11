@@ -1,6 +1,6 @@
 name = "LMK-ai-nb/rootcover"
 
-version = "0.5.3"
+version = "0.6.0"
 
 readme = "README.md"
 
@@ -19,4 +19,4 @@ keywords = [
 
 preferred_target = "wasm-gc"
 
-description = "Nonlinear root enclosures and composable constraint feasible regions, with elementary intervals, joint contractors, precision-aware search and verified resumable paving."
+description = "Nonlinear interval solving, model diagnostics, replayable root witnesses, and verifiable feasibility checkpoints with queries and revision comparison."

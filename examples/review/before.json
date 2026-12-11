@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "mode": "feasibility",
+  "variables": ["x"],
+  "box": [[0, 1]],
+  "constraints": [{"expression": "x", "range": [0, 0.25]}],
+  "contractors": {"propagation": false, "newton": false},
+  "options": {"max_assessments": 512, "tolerance": 0.015625}
+}

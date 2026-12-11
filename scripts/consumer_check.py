@@ -47,8 +47,8 @@ def main():
         for target in targets:
             output=run(consumer,'moon','test','--package','verification/rootcover_consumer','--target',target,'--deny-warn')
             found=re.search(r'Total tests: (\d+), passed: (\d+), failed: (\d+)',output)
-            assert found and tuple(map(int,found.groups()))==(6,6,0),output
-            results[target]=6
+            assert found and tuple(map(int,found.groups()))==(9,9,0),output
+            results[target]=9
         report.update({'passed':True,'module_version':version,'archive':archive.name,'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'targets':results,'strict_all_target_static_check':True})
     finally:
         report['steps']=steps

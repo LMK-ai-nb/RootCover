@@ -8,9 +8,17 @@ import {
 // Values
 pub fn assess(System, Array[Interval]) -> Assessment raise RootError
 
+pub fn audit_checkpoint_report_json(String, String) -> String raise RootError
+
+pub fn audit_root_witness(System, Array[Interval], RootBox) -> RootWitnessAudit raise RootError
+
+pub fn audit_roots_json(String, String) -> String raise RootError
+
 pub fn classify_constraints(ConstraintModel, Array[Interval]) -> FeasibilityAssessment raise RootError
 
 pub fn classify_predicate(PredicateProblem, Array[Interval]) -> PredicateState raise RootError
+
+pub fn compare_checkpoints_json(String, String, String) -> String raise RootError
 
 pub fn contract_constraints(ConstraintModel, Array[Interval], ContractorOptions) -> Contraction raise RootError
 
@@ -31,6 +39,12 @@ pub fn elementary(Unary, Interval) -> DomainRange
 pub fn enclose(System, Array[Interval]) -> Evaluation raise RootError
 
 pub fn evaluate_expression(Expr, Array[Interval]) -> DomainRange raise RootError
+
+pub fn inspect_feasibility_box(FeasibilityRequest, Array[Interval], anchor? : Array[Double]) -> ModelInspection raise RootError
+
+pub fn inspect_model_json(String, String) -> String raise RootError
+
+pub fn inspect_root_box(Request, Array[Interval], anchor? : Array[Double]) -> ModelInspection raise RootError
 
 pub fn interval(Double, Double) -> Interval raise RootError
 
@@ -54,7 +68,11 @@ pub fn pave_predicate(PredicateProblem, Array[Interval], Options, ContractorOpti
 
 pub fn pave_with_contractors(ConstraintModel, Array[Interval], Options, ContractorOptions) -> PavingResult raise RootError
 
+pub fn query_checkpoint_json(String, String) -> String raise RootError
+
 pub fn restore_paving_session(String) -> PavingSession raise RootError
+
+pub fn review_json(String) -> String raise RootError
 
 pub fn solve(System, Array[Interval], Options) -> SolveResult raise RootError
 
@@ -70,6 +88,8 @@ pub fn validate_predicate(PredicateProblem) -> Unit raise RootError
 
 pub fn validate_system(System) -> Unit raise RootError
 
+pub fn verify_solve_replay_json(String, String) -> String raise RootError
+
 // Errors
 pub suberror RootError {
   Invalid(String)
@@ -83,6 +103,15 @@ pub(all) enum Assessment {
   Unique(Certificate)
   Contracted(Array[Interval])
   Undecided(String)
+}
+
+pub(all) struct AxisProjection {
+  axis : Int32
+  inner : Array[Interval]
+  outer : Array[Interval]
+  excluded : Array[ProjectionGap]
+  feasible_length_lower : Double
+  feasible_length_upper : Double
 }
 
 pub(all) struct Certificate {
@@ -169,6 +198,33 @@ pub(all) struct FeasibleBox {
   ranges : Array[Interval]
 }
 
+pub(all) struct InspectionAtom {
+  index : Int32
+  active : Bool
+  allowed : Interval
+  natural : DomainRange
+  centered : Interval?
+  range : Interval?
+  gradient : Array[Interval]?
+  dependencies : Array[Bool]
+  truth : Truth
+  reason : String
+}
+
+pub(all) enum InspectionFormula {
+  InspectionLeaf(Int32, Truth)
+  InspectionGroup(String, Int32, Int32, Int32, Truth, Array[InspectionFormula])
+}
+
+pub(all) struct InspectionRank {
+  columns : Int32
+  active_rows : Int32
+  available_rows : Int32
+  verified_lower : Int32
+  structural_upper : Int32
+  pivot_columns : Array[Int32]
+}
+
 pub(all) struct Interval {
   lo : Double
   hi : Double
@@ -195,6 +251,16 @@ pub fn Interval::width(Self) -> Double
 pub impl Eq for Interval
 pub impl @debug.Debug for Interval
 
+pub(all) struct ModelInspection {
+  mode : String
+  names : Array[String]
+  box : Array[Interval]
+  anchor : Array[Double]
+  atoms : Array[InspectionAtom]
+  formula : InspectionFormula
+  rank : InspectionRank
+}
+
 pub(all) struct Options {
   tolerance : Double
   max_assessments : Int32
@@ -217,6 +283,7 @@ type PavingSession
 pub fn PavingSession::advance(Self, Int32) -> Unit raise RootError
 pub fn PavingSession::checkpoint(Self) -> String
 pub fn PavingSession::envelope(Self) -> String
+pub fn PavingSession::query_region(Self, RegionQuery) -> RegionQueryResult raise RootError
 pub fn PavingSession::snapshot(Self) -> String
 
 pub(all) enum Predicate {
@@ -254,6 +321,57 @@ pub(all) struct PredicateState {
   atom_truths : Array[Truth]
 }
 
+pub(all) struct ProjectionGap {
+  interval : Interval
+  includes_lo : Bool
+  includes_hi : Bool
+}
+
+pub(all) struct RegionClassification {
+  status : RegionQueryStatus
+  reason : RegionQueryReason
+  has_inner_witness : Bool
+}
+
+pub(all) struct RegionQuery {
+  focus : Array[Interval]?
+  axes : Array[Int32]
+  points : Array[Array[Double]]
+  boxes : Array[Array[Interval]]
+  max_box_checks : Int32
+}
+
+pub(all) enum RegionQueryReason {
+  CoveredByInnerCell
+  CoveredByInnerUnion
+  DisjointFromOuterCover
+  IncompleteEvidence
+  OutsideFocus
+  BoxCheckLimit
+  FragmentLimit
+}
+
+pub(all) struct RegionQueryResult {
+  variables : Array[String]
+  initial_box : Array[Interval]
+  focus : Array[Interval]?
+  assessed_boxes : Int32
+  complete : Bool
+  inner_boxes : Int32
+  unresolved_boxes : Int32
+  projections : Array[AxisProjection]
+  points : Array[RegionClassification]
+  boxes : Array[RegionClassification]
+  box_checks : Int32
+}
+
+pub(all) enum RegionQueryStatus {
+  RegionFeasible
+  RegionExcluded
+  RegionUnknown
+  RegionOutOfScope
+}
+
 pub(all) struct Request {
   system : System
   box : Array[Interval]
@@ -265,6 +383,14 @@ pub(all) struct Request {
 pub(all) struct RootBox {
   enclosure : Array[Interval]
   certificate : Certificate
+}
+
+pub(all) struct RootWitnessAudit {
+  proof_domain : Array[Interval]
+  verified_image : Array[Interval]
+  verified_enclosure : Array[Interval]
+  contraction_bound : Double
+  refinements : Int32
 }
 
 pub(all) enum SearchOrder {

@@ -75,28 +75,15 @@ fn max_width(box : Array[Interval]) -> Double {
 }
 
 ///|
-fn assess_unchecked(
-  system : System,
+// Compute the outward-rounded operator for a supplied center and preconditioner.
+fn krawczyk_operator(
   box : Array[Interval],
-) -> Assessment raise RootError {
+  center : Array[Double],
+  y : Array[Array[Double]],
+  ev : Evaluation,
+  at_center : Evaluation,
+) -> (Array[Interval], Double) {
   let n = box.length()
-  let ev = evaluate_unchecked(system, box)
-  if ev.empty_domain {
-    return Excluded("expression undefined throughout the box")
-  }
-  if ev.ranges.any(x => !x.contains(0.0)) {
-    return Excluded("polynomial range excludes zero")
-  }
-  if !ev.fully_defined || !ev.smooth {
-    return Undecided("expression domain boundary, pole or nonsmooth region")
-  }
-  let center = box.map(x => x.midpoint())
-  let at_center = evaluate_unchecked(system, center.map(point))
-  let y = match
-    inverse(at_center.jacobian.map(row => row.map(x => x.midpoint()))) {
-    Some(y) => y
-    None => return Undecided("midpoint Jacobian is singular or nonfinite")
-  }
   let b = Array::makei(n, i => {
     Array::makei(n, j => {
       let mut t = point(if i == j { 1.0 } else { 0.0 })
@@ -124,6 +111,33 @@ fn assess_unchecked(
     }
     t
   })
+  (image, q)
+}
+
+///|
+fn assess_unchecked(
+  system : System,
+  box : Array[Interval],
+) -> Assessment raise RootError {
+  let n = box.length()
+  let ev = evaluate_unchecked(system, box)
+  if ev.empty_domain {
+    return Excluded("expression undefined throughout the box")
+  }
+  if ev.ranges.any(x => !x.contains(0.0)) {
+    return Excluded("polynomial range excludes zero")
+  }
+  if !ev.fully_defined || !ev.smooth {
+    return Undecided("expression domain boundary, pole or nonsmooth region")
+  }
+  let center = box.map(x => x.midpoint())
+  let at_center = evaluate_unchecked(system, center.map(point))
+  let y = match
+    inverse(at_center.jacobian.map(row => row.map(x => x.midpoint()))) {
+    Some(y) => y
+    None => return Undecided("midpoint Jacobian is singular or nonfinite")
+  }
+  let (image, q) = krawczyk_operator(box, center, y, ev, at_center)
   let narrowed : Array[Interval] = []
   let mut strict = q < 1.0
   for i = 0; i < n; i = i + 1 {

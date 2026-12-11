@@ -1,4 +1,69 @@
 ///|
+test "packaged root witness review and model inspection serve independent callers" {
+  let source =
+    #|{"version":1,"variables":["x"],"equations":["x^2-2"],"box":[[1,2]]}
+  let report = @rootcover.solve_json(source)
+  let audit = @json.parse(@rootcover.audit_roots_json(source, report))
+  let inspection = @json.parse(
+    @rootcover.inspect_model_json(source, "{\"version\":1}"),
+  )
+  assert_true(
+    audit is { "status": String("verified"), "coverage_verified": False, .. },
+  )
+  assert_true(
+    inspection is { "kind": String("rootcover.model_inspection"), .. },
+  )
+}
+
+///|
+test "packaged verified checkpoints support point queries and report checking" {
+  let source =
+    #|{"version":1,"mode":"feasibility","variables":["x"],"constraints":[{"expression":"x","range":[0,1]}],"box":[[0,1]]}
+  let s = @rootcover.new_paving_session(source)
+  s.advance(1)
+  let lookup = @json.parse(
+    @rootcover.query_checkpoint_json(
+      s.checkpoint(),
+      "{\"version\":1,\"points\":[[0.5],[2]]}",
+    ),
+  )
+  assert_true(
+    lookup
+    is {
+      "points": [
+        { "status": String("feasible"), .. },
+        { "status": String("out_of_scope"), .. },
+      ],
+      ..
+    },
+  )
+  let checked = @json.parse(
+    @rootcover.audit_checkpoint_report_json(s.checkpoint(), s.snapshot()),
+  )
+  assert_true(checked is { "status": String("verified"), .. })
+}
+
+///|
+test "packaged revision comparison checks both directions in the common domain" {
+  let before_source =
+    #|{"version":1,"mode":"feasibility","variables":["x"],"constraints":[{"expression":"x","range":[0,1]}],"box":[[0,1]]}
+  let after_source =
+    #|{"version":1,"mode":"feasibility","variables":["x"],"constraints":[{"expression":"x","range":[2,3]}],"box":[[0,1]]}
+  let a = @rootcover.new_paving_session(before_source)
+  let b = @rootcover.new_paving_session(after_source)
+  a.advance(1)
+  b.advance(1)
+  let report = @json.parse(
+    @rootcover.compare_checkpoints_json(
+      a.checkpoint(),
+      b.checkpoint(),
+      "{\"version\":1}",
+    ),
+  )
+  assert_true(report is { "cells": [{ "status": String("removed"), .. }], .. })
+}
+
+///|
 test "packaged parsers reject an incomplete expression" {
   let source = "x \u0000"
   let names = ["x"]

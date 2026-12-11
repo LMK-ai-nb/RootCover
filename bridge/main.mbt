@@ -27,6 +27,25 @@ pub fn run_request(source : String) -> String {
 }
 
 ///|
+fn review_failure(message : String) -> String {
+  let result : Json = {
+    "version": 1,
+    "error": { "code": "INVALID_REVIEW", "message": Json::string(message) },
+  }
+  result.stringify()
+}
+
+///|
+pub fn run_review(source : String) -> String {
+  if !js_is_string(source) {
+    return review_failure("review request must be JSON text")
+  }
+  @root.review_json(source) catch {
+    @root.Invalid(message) => review_failure(message)
+  }
+}
+
+///|
 let active_session : Ref[@root.PavingSession?] = Ref(None)
 
 ///|

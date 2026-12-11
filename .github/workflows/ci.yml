@@ -64,4 +64,5 @@ jobs:
             artifacts/nonlinear-oracle.json
             artifacts/predicate-oracle.json
             artifacts/session-oracle.json
+            artifacts/model-inspection-oracle.json
             artifacts/intervalrootfinding-comparison.json

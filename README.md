@@ -47,6 +47,8 @@ node scripts/serve.mjs
 
 ## 能力与版本说明
 
+`0.6.0` 加入模型检查、求根证书复核、已验证可行域的点／盒查询和投影，以及约束变更前后的可行单元比较。现有求解与会话入口可继续使用。新的 `rootcover-review.mjs` 通过同一个 MoonBit 库接受原始 JSON 文件。 [证据复核与工作流](docs/REVIEW_WORKFLOW.md)
+
 0.4新增正公式all/any/at_least、异常观测共识、逐变量绝对/相对精度、BFS与归一化/Jacobian影响划分。完整[同类检索与取舍](docs/LANDSCAPE_2026-11-13.md)、[语义和例子](docs/SET_ALGEBRA.md)。
 
 0.5新增可行域会话：分步推进、保存/核验/恢复，保留累计预算、深度与精度，覆盖普通约束和正公式。类型化API、CLI和[浏览器分步工作台](web/session.html)共享MoonBit实现；求根模式不提供会话恢复（范围选择，见边界）。详见[SESSIONS](docs/SESSIONS.md)。

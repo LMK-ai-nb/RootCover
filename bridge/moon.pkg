@@ -8,6 +8,9 @@ pkgtype(kind: "foreign_library")
 
 options(
   link: {
-    "js": { "exports": [ "run_request", "run_session" ], "format": "esm" },
+    "js": {
+      "exports": [ "run_request", "run_session", "run_review" ],
+      "format": "esm",
+    },
   },
 )

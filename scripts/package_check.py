@@ -15,7 +15,14 @@ with zipfile.ZipFile(p) as z:
         if 'third_party' not in parts:
             assert not private_contact.search(data),entry.filename
     names=[x.replace('\\','/') for x in z.namelist()]
-    for name in ['interval.mbt','polynomial.mbt','elementary.mbt','expression.mbt','contractor.mbt','contractor_format.mbt','search.mbt','predicate.mbt','predicate_format.mbt','session.mbt','krawczyk.mbt','solver.mbt','parser.mbt','format.mbt','paving.mbt','paving_format.mbt','LICENSE']:
+    required=[
+        'interval.mbt','polynomial.mbt','elementary.mbt','expression.mbt','contractor.mbt',
+        'contractor_format.mbt','search.mbt','predicate.mbt','predicate_format.mbt','session.mbt',
+        'krawczyk.mbt','solver.mbt','parser.mbt','format.mbt','paving.mbt','paving_format.mbt',
+        'model_inspect.mbt','model_rank.mbt','region_query.mbt','region_query_format.mbt',
+        'review.mbt','revision.mbt','root_audit.mbt','LICENSE','THIRD_PARTY_NOTICES.md',
+    ]
+    for name in required:
         assert any(x==name or x.endswith('/'+name) for x in names),name
 report={'archive':p.name,'files':len(names),'bytes':p.stat().st_size,'privacy_scan':'passed'}
 (ROOT/'artifacts').mkdir(exist_ok=True)

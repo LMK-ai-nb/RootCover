@@ -20,6 +20,8 @@ def main():
         run('moon','fmt','--check');run('moon','info');run('moon','run','cmd/demo')
         run('node','scripts/build.mjs');run('node','--test','tests/cli.test.mjs')
         run('node','--test','tests/session.test.mjs')
+        run('node','--test','tests/review.test.mjs')
+        run(sys.executable,'tests/model_inspect_oracle.py')
         run('moon','build','tests/probe','--target','js','--release','--deny-warn');run(sys.executable,'tests/oracle.py')
         run(sys.executable,'tests/paving_oracle.py')
         run(sys.executable,'tests/nonlinear_oracle.py')
