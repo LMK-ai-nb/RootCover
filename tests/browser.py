@@ -22,7 +22,17 @@ with sync_playwright() as p:
     browser=launch(p)
     page=browser.new_page(viewport={'width':1440,'height':1200});errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
-    page.goto(sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:4188')
+    base=(sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:4188').rstrip('/')
+    for name, original in [('RootCover-LICENSE.txt','LICENSE'), ('THIRD_PARTY_NOTICES.md','THIRD_PARTY_NOTICES.md')]:
+        response=page.request.get(f'{base}/licenses/{name}')
+        assert response.ok and response.body()==(ROOT/original).read_bytes(), name
+    for name in ('MoonBit-core-LICENSE.txt','MoonBit-core-NOTICE.txt'):
+        response=page.request.get(f'{base}/licenses/{name}')
+        assert response.ok and response.body(), name
+    sources=page.request.get(f'{base}/licenses/sources.json').json()
+    assert sources['rootcover']['license']=='MIT'
+    assert sources['moonbit_core']['license']=='Apache-2.0' and sources['moonbit_core']['version']
+    page.goto(base)
     expect(page.locator('#status')).to_have_text('分辨率已达 · 有未决');expect(page.locator('#root-count')).to_have_text('15')
     page.locator('[data-case="geometry"]').click()
     expect(page.locator('#status')).to_have_text('区域已解析');expect(page.locator('#root-count')).to_have_text('2')
@@ -127,7 +137,6 @@ with sync_playwright() as p:
     page.screenshot(path=str(ROOT/'artifacts/mobile.png'),full_page=True)
     session_page=browser.new_page(viewport={'width':1440,'height':1100})
     session_page.on('pageerror',lambda e:errors.append(str(e)))
-    base=(sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:4188').rstrip('/')
     session_page.goto(base+'/session.html')
     expect(session_page.locator('#session-status')).to_have_text('准备就绪')
     session_page.locator('#session-steps').fill('10');session_page.locator('#session-start').click()

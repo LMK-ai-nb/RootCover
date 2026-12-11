@@ -4,6 +4,7 @@
 
 - `0.5.1` 恢复完整表达式校验。旧解析器在实际字符值为零时可能提前停止。两套表达式语法现在只在读到文本末尾时结束，非法尾随字符会返回输入错误。该修复已覆盖求根、可行域、CLI 和会话恢复。 [修复提交](https://github.com/LMK-ai-nb/RootCover/commit/ef615ed88a9343988f01f37041ff838a0062837a) · [三平台 CI](https://github.com/LMK-ai-nb/RootCover/actions/runs/48727643644)
 - `0.5.2` 处理浏览器和 CLI 的输入完整性。浏览器先校验原始输入，再允许用快捷选项修改。浏览器报告保留输入文本，失败的会话替换保留最近一次有效进度。CLI 拒绝无效 UTF-8，并从输入字节计算摘要。
+- `0.5.3` 校验 JavaScript 会话的整数步数，补上极窄区间的划分回退，并记录浏览器与 CLI 使用的实际 MoonBit core 许可和版本。旧会话保留可复核的未决覆盖。README 增加了干净克隆的复现入口。
 - 复查时运行 `python scripts/verify.py --browser`。它覆盖求解与证明参考对照、两个工作台、源码打包和独立包消费。包消费也检查两套表达式语法遇到未消费字符的行为。 [CI 工作流](https://github.com/LMK-ai-nb/RootCover/actions/workflows/ci.yml) · [在线演示](https://lmk-ai-nb.github.io/RootCover/) · [Mooncakes](https://mooncakes.io/docs/LMK-ai-nb/rootcover)
 
 ## 0.5.0 公开基线（2026-11-18 核对）

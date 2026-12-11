@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.3 — 2026-12-11
+
+- The JavaScript bridge rejects non-string input and non-integer session steps before applying any work.
+- Use a representable interior split when rounding moves the weighted split point onto an endpoint. Previously saved stops under the old rule stay unresolved after replay.
+- Put RootCover's MIT license and the active MoonBit core's license, notices and version metadata beside both JavaScript distributions.
+
 ## 0.5.2 — 2026-12-11
 
 - Workbench shortcuts require a validated request. Exported reports retain the exact request text alongside the parsed request.

@@ -94,6 +94,18 @@ test "relative stopping is conservative at zero and does not certify feasibility
 }
 
 ///|
+test "branching uses an interior binary64 value when weighting rounds to an endpoint" {
+  let options = { tolerance: next_up(0.0), max_assessments: 1, max_depth: 60, }
+  for center in [-2.2250738585072014e-308, 2.2250738585072014e-308] {
+    let box = [interval(next_down(center), next_up(center))]
+    let (left, right) = split_with_policy(box, options, default_search(), []).unwrap()
+    assert_eq(left, [interval(box[0].lo, center)])
+    assert_eq(right, [interval(center, box[0].hi)])
+    assert_true(split_with_policy(left, options, default_search(), []) is None)
+  }
+}
+
+///|
 test "queue compaction does not drop pending breadth first work" {
   let q = WorkQueue::new([point(-1.0)], BreadthFirst)
   for i = 0; i < 5000; i = i + 1 {

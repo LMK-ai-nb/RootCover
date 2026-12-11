@@ -22,7 +22,11 @@
 
 MoonBit 0.1.20261021+、Node 22+。
 
+示例和验证命令均在仓库根目录运行。复现发行包时请从 Git 克隆开始，让打包器按源码仓库选取文件。
+
 ```text
+git clone https://github.com/LMK-ai-nb/RootCover.git
+cd RootCover
 moon run cmd/demo
 node scripts/build.mjs
 node bin/rootcover.mjs examples/robot_roots.json
@@ -92,6 +96,8 @@ CLI 输入使用 UTF-8。`--echo-request` 附解析后的 `request`、原始输�
 
 `0.5.2` 的网页快捷选项只作用于已通过求解入口校验的文本。手动修改后，先运行校验，再切换搜索或收缩选项。两个工作台的报告包含实际求解的 `request_source`，分步工作台会在新请求校验失败时保留上一份有效进度。
 
+`0.5.3` 的 JavaScript 入口校验调用参数。求解接收 JSON 字符串。会话推进只接受 `1` 至 `20000` 的整数步数，错误调用会保留原会话。
+
 ```text
 moon test --target js --deny-warn --package LMK-ai-nb/rootcover --file parser_wbtest.mbt
 node scripts/build.mjs
@@ -103,6 +109,8 @@ node --test --test-name-pattern "invalid expression endings" tests/cli.test.mjs 
 唯一性仍须严格Krawczyk证据，Newton/传播负责排除和收缩。每个可行内盒中所有点满足约束；内盒∪未决包围全部可行点。未决不是可行点，盒数不是解数。显式formula时内盒证明整个正公式成立，不要求每条原子都成立；逐原子证据会导出。complete、resolution_met和收缩固定点状态分别解释。可行域结果 JSON 现在给出 status（satisfied / unsatisfiable / unknown）、互斥的 counts（inside / unknown / pending / excluded）与 unresolved_count；根结果与可行域结果都回显本次实际生效的 options 与 contractors，复现不需要猜默认值。
 
 log/sqrt/反三角定义域、除数含0、tan极点与abs非光滑区不会直接获得错误的整盒/唯一性判定。初等函数使用区间级数和余项界，不假设宿主libm误差≤1ulp；大三角参数和过宽周期逆像保守放宽。详见[NONLINEAR](docs/NONLINEAR.md)、[根语义](docs/SEMANTICS.md)、[可行域语义](docs/PAVING.md)。
+
+加权划分点因舍入落到端点时，`0.5.3` 会检查区间内是否还有可表示的数。相邻的浮点端点之间仍可能没有可用划分。旧检查点可恢复覆盖结果，旧策略留下的终端未决盒可从原请求重新运行。 [会话兼容说明](docs/SESSIONS.md)
 
 ## 验证与基准
 

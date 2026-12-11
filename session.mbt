@@ -159,6 +159,7 @@ fn PavingSession::session_reason(self : PavingSession, code : String) -> String 
         "resolution reached without whole-box classification"
       }
     "depth" => "depth limit reached"
+    "legacy_representation" => "earlier split policy left this box unresolved"
     _ => "no representable interior split point"
   }
 }
@@ -248,7 +249,15 @@ fn PavingSession::session_commit(
     }
     Unknown(box, code) => {
       self.unknown.push({ box, reason: self.session_reason(code), })
-      Hold(code)
+      // Keep version 1 checkpoint events usable. Replay derives the legacy
+      // diagnostic again from the unchanged original event and box.
+      Hold(
+        if code == "legacy_representation" {
+          "representation"
+        } else {
+          code
+        },
+      )
     }
     Children(left, right, axis, point) => {
       self.queue.children(left, right, depth + 1)
@@ -474,7 +483,7 @@ pub fn restore_paving_session(source : String) -> PavingSession raise RootError 
                 )
             }
           Hold(code) => {
-            match code {
+            let verified_code = match code {
               "resolution" => {
                 guard precision_met(
                   box,
@@ -483,23 +492,37 @@ pub fn restore_paving_session(source : String) -> PavingSession raise RootError 
                 ) else {
                   raise Invalid("checkpoint resolution stop is premature")
                 }
+                code
               }
               "depth" => {
                 guard depth >= session.request.options.max_depth else {
                   raise Invalid("checkpoint depth stop is premature")
                 }
+                code
               }
               _ => {
                 let policy = { ..session.request.search, split: Widest, }
-                guard split_with_policy(box, session.request.options, policy, [])
+                guard split_with_policy(
+                    box,
+                    session.request.options,
+                    policy,
+                    [],
+                    legacy_weighted_only=true,
+                  )
                   is None else {
                   raise Invalid(
                     "checkpoint representation stop has a valid split",
                   )
                 }
+                if split_with_policy(box, session.request.options, policy, [])
+                  is Some(_) {
+                  "legacy_representation"
+                } else {
+                  code
+                }
               }
             }
-            Unknown(box, code)
+            Unknown(box, verified_code)
           }
           Divide(axis, point) => {
             guard session.session_stop(box, depth) is None else {

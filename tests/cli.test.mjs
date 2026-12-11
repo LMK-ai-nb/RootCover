@@ -8,6 +8,13 @@ const load=name=>JSON.parse(readFileSync(new URL(`../examples/${name}.json`,impo
 const run=q=>JSON.parse(run_request(JSON.stringify(q)));
 const contains=(a,x)=>a[0]<=x&&x<=a[1];
 
+test('the JS solver expects JSON source text', () => {
+  for (const input of [null, 1, {}, ['x']]) {
+    const response = JSON.parse(run_request(input));
+    assert.equal(response.error?.code, 'INVALID_REQUEST');
+  }
+});
+
 test('CLI verifies input encoding and binds the report to the original bytes', () => {
   const source = readFileSync(new URL('../examples/geometry.json', import.meta.url));
   const run = input => spawnSync(process.execPath, ['bin/rootcover.mjs','-','--echo-request'], {
@@ -44,6 +51,46 @@ test('invalid expression endings return an input error in both solve modes', () 
     assert.equal(cli.status, 2);
     assert.deepEqual(JSON.parse(cli.stdout), response);
   }
+});
+
+test('CLI distinguishes a changed final term, missing term, and unresolved region', () => {
+  const model = {
+    version: 1, mode: 'feasibility', variables: ['x'], box: [[0, 0.5]],
+    contractors: { propagation: false, newton: false },
+    options: { max_assessments: 1 },
+  };
+  const solve = expression => {
+    const request = { ...model, constraints: [{ expression, range: [0, null] }] };
+    const output = spawnSync(process.execPath, ['bin/rootcover.mjs', '-'], {
+      input: JSON.stringify(request), encoding: 'utf8',
+    });
+    assert.ifError(output.error);
+    return { exit: output.status, ...JSON.parse(output.stdout) };
+  };
+
+  // On [0, 0.5], 1 - x² is in [0.75, 1], while subtracting 2 makes it negative.
+  const inside = solve('1 - x^2');
+  const outside = solve('1 - x^2 - 2');
+  assert.equal(inside.exit, 0);
+  assert.equal(inside.status, 'satisfied');
+  assert.equal(inside.complete, true);
+  assert.deepEqual(inside.inside.map(cell => cell.box), [model.box]);
+  assert.equal(outside.exit, 0);
+  assert.equal(outside.status, 'unsatisfiable');
+  assert.equal(outside.definitely_empty, true);
+  assert.equal(outside.inside.length, 0);
+
+  const incomplete = solve('1 - x^2 -');
+  assert.equal(incomplete.exit, 2);
+  assert.equal(incomplete.error?.code, 'INVALID_REQUEST');
+  assert.equal('inside' in incomplete, false);
+
+  const pending = solve('x - 0.25');
+  assert.equal(pending.exit, 1);
+  assert.equal(pending.status, 'unknown');
+  assert.equal(pending.complete, false);
+  assert.equal(pending.inside.length, 0);
+  assert(pending.unresolved.some(cell => contains(cell.box[0], 0.25)));
 });
 
 test('geometry returns both analytic intersections',()=>{

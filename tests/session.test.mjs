@@ -10,6 +10,19 @@ const call=(source,steps,action)=>JSON.parse(run_session(typeof source==='string
 const plain=result=>{const r=structuredClone(result);delete r.session;return r;};
 const linear=()=>({version:1,mode:'feasibility',variables:['x'],constraints:[{expression:'x',range:[.2,.8]}],box:[[0,1]],contractors:{propagation:false,newton:false},options:{tolerance:1/64,max_assessments:500},search:{strategy:'bfs'}});
 
+test('JS exports reject non-integer step values before touching a session', () => {
+  const model = linear();
+  const started = call(model, 1, 'start');
+  for (const steps of [1.5, '2', true, NaN, Infinity, 20001]) {
+    assert.equal(call('', steps, 'advance').error?.code, 'INVALID_SESSION');
+    assert.equal(call(model, steps, 'start').error?.code, 'INVALID_SESSION');
+    assert.equal(call(started.checkpoint, steps, 'restore').error?.code, 'INVALID_SESSION');
+  }
+  assert.equal(JSON.parse(run_session(null, 1, 'advance')).error?.code, 'INVALID_SESSION');
+  assert.equal(JSON.parse(run_session('', 1, null)).error?.code, 'INVALID_SESSION');
+  assert.deepEqual(call('', 1, 'advance'), call(model, 2, 'start'));
+});
+
 test('invalid expression endings cannot start or replace a valid session', () => {
   const valid = linear();
   const original = call(valid, 1, 'start');

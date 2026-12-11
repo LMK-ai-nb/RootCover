@@ -80,6 +80,36 @@ test "a malformed split cannot remove or escape the initial domain" {
 }
 
 ///|
+test "historical weighted split stops restore as unresolved without losing coverage" {
+  let source =
+    #|{"version":1,"mode":"feasibility","variables":["x"],"constraints":[{"expression":"x","range":[2.2250738585072014e-308,2.2250738585072014e-308]}],"box":[[2.225073858507201e-308,2.225073858507202e-308]],"options":{"tolerance":5e-324,"max_assessments":10},"contractors":{"propagation":false,"newton":false}}
+  let checkpoint : Json = {
+    "checkpoint_version": 1,
+    "kind": "rootcover.feasibility",
+    "request": Json::string(source),
+    "events": [{ "kind": "unknown", "reason": "representation" }],
+  }
+  let restored = restore_paving_session(checkpoint.stringify())
+  assert_eq(restored.unknown.length(), 1)
+  assert_eq(
+    restored.unknown[0].reason,
+    "earlier split policy left this box unresolved",
+  )
+  assert_true(restored.unknown[0].box[0].contains(2.2250738585072014e-308))
+  assert_eq(
+    restore_paving_session(restored.checkpoint()).snapshot(),
+    restored.snapshot(),
+  )
+  let fresh = new_paving_session(source)
+  fresh.advance(1)
+  assert_eq(fresh.splits, 1)
+  assert_eq(fresh.queue.pending().length(), 2)
+  let resumed = restore_paving_session(fresh.checkpoint())
+  resumed.advance(10)
+  assert_eq(without_session(resumed.snapshot()), solve_json(source))
+}
+
+///|
 test "depth precision and total assessment stops survive restore" {
   let o = j_document(session_test_request())
   o.set("options", {

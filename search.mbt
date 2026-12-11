@@ -167,6 +167,7 @@ fn split_with_policy(
   options : Options,
   policy : SearchPolicy,
   expressions : Array[Expr],
+  legacy_weighted_only~ : Bool = false,
 ) -> (Array[Interval], Array[Interval])? raise RootError {
   let impacts = Array::make(box.length(), 0.0)
   match policy.split {
@@ -200,8 +201,17 @@ fn split_with_policy(
     if box[i].width() <= precision {
       continue
     }
-    let mid = box[i].lo * 0.47 + box[i].hi * 0.53
-    if !(mid > box[i].lo && mid < box[i].hi) {
+    let lo = box[i].lo
+    let hi = box[i].hi
+    let weighted = lo * 0.47 + hi * 0.53
+    // Near a rounding boundary the weighted point can be an endpoint even
+    // when another binary64 number lies strictly inside the box.
+    let mid = if legacy_weighted_only || (weighted > lo && weighted < hi) {
+      weighted
+    } else {
+      next_up(lo)
+    }
+    if !(mid > lo && mid < hi) {
       continue
     }
     let normalized = box[i].width() / precision

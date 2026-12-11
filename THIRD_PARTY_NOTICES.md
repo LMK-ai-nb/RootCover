@@ -6,13 +6,15 @@ Copyright for the independent RootCover implementation: 2026 李明坤 / LMK-ai-
 Original source is MIT. AI assisted implementation, research, tests and documentation;
 the maintainer remains responsible for understanding and reviewing the work.
 
-The only imported MoonBit modules are the standard-library double, debug and JSON
-packages and this project's own packages. MoonBit core is Apache-2.0 with LLVM
-exceptions and contains additional notices. Unmodified notices from the validated
-toolchain are under `third_party/MoonBit-core-LICENSE.txt` and
-`third_party/MoonBit-core-NOTICE.txt`. The build copies them beside distributed
-JavaScript and into the hosted demo. No external font, map, API, numerical service,
-npm runtime dependency or Python runtime dependency is needed for the solver.
+The imported packages are from MoonBit core and this project. The standard library
+is Apache-2.0 and provides additional notices for adapted code. The tracked
+`third_party/MoonBit-core-LICENSE.txt` and `third_party/MoonBit-core-NOTICE.txt`
+are copies from `moonbitlang/core` 0.10.17+093cb8f9c, one of the toolchains used
+for compatibility checks. The JavaScript build copies RootCover's MIT license and
+the active toolchain's unmodified core `LICENSE` and `NOTICE` into `dist/licenses/`
+and `web/licenses/`. Each directory also records the core source URL, exact core
+version, and compiler version in `sources.json`. The solver uses local assets,
+without runtime dependencies from npm or Python.
 Playwright/Chromium is an optional test tool, not a runtime dependency.
 
 Interval arithmetic, forward-mode automatic differentiation, the Krawczyk operator
