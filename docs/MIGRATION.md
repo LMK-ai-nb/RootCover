@@ -1,6 +1,6 @@
 # 迁移说明（MIGRATION）
 
-版本 0.5.0（`moon.mod:3`）。本文回答两个问题：谁适合把现有求解流程迁到 RootCover；迁移要付什么、会失去什么、最小接入怎么做。只写仓库能支撑的事实，所有成本与损失都给出文件或命令依据。
+本文以十一月版为迁移说明的基线。文中行号对应当时的源码，可在当前仓库按函数名定位。当前表达式校验及发行见 [发布记录](RELEASE.md)。
 
 迁移的正当理由只有三条：运行时不需要 Julia/JVM（`README.md:133`、`README.md:142`）、计算可离线在本地完成（`README.md:133`、`web/worker.js:1-3`）、证据随结果以 JSON 导出（`README.md:136`、`format.mbt:182-237`）。迁移理由不是性能或能力排名；仓库明确说对照只比分类与包围，不比速度（`README.md:138`、`docs/BASELINE.md:7`）。
 
@@ -25,7 +25,7 @@
 | 同步调用 | `bridge/main.mbt:3-13`；`web/worker.js:1-3` | `run_request` 直接返回字符串，没有 Promise/回调；长请求会占住调用线程。仓库的浏览器实现把调用放进 Worker（`web/worker.js:1-3`），但这是使用方自己做的隔离，不是 API 的异步能力。 |
 | 每个 Worker 一个 session | `bridge/main.mbt:16`；`bridge/main.mbt:29-52`；`web/session-worker.js:1-3`；`docs/SESSIONS.md:32` | `active_session` 是模块级 `Ref` 单例（`bridge/main.mbt:16`）；`run_session` 没有 session id，`start/restore/advance` 都操作这个槽（`bridge/main.mbt:29-52`）。同一 JS realm 只能有一个 active session；并发会话需要多个 Worker 或串行化请求。 |
 | 求根模式无会话恢复 | `session.mbt:49 new_paving_session`；`solver.mbt:58 solve`；`README.md:46`；`docs/SESSIONS.md:55`；`docs/PARITY.md:26` | `new_paving_session` 只解析可行性请求（`session.mbt:49`），会话只覆盖可行域模式；求根仍是单次 `solve`（`solver.mbt:58`），中断后只能重跑，不能从证书或未决盒恢复。 |
-| JS/CLI 产物需构建，包索引已可用 | `moon.mod:3`；`README.md:42`；`.gitignore:8`；`.gitignore:11`；`scripts/build.mjs:5-8`；`package.json:7` | Mooncakes 0.5.0 已发布，`moon add LMK-ai-nb/rootcover@0.5.0` 可直接用 MoonBit API。`dist/` 与 `web/engine.js` 仍被 gitignore（`.gitignore:8`、`.gitignore:11`），新克隆要跑 JS/CLI 需先 `node scripts/build.mjs`（Node 22+ 与 MoonBit SDK）；`dist/engine.js` 与 `web/engine.js` 是同一份构建产物（`scripts/build.mjs:8`）。 |
+| JS/CLI 产物需构建 | `scripts/build.mjs`、[README](../README.md) | 需要表达式完整性修复时，从包含修复的源码构建，或用经过修复的公开包版本。新克隆需要先运行 `node scripts/build.mjs`（Node 22+ 与 MoonBit SDK）。CLI 和网页使用同一份构建产物。 [包版本](https://mooncakes.io/docs/LMK-ai-nb/rootcover) |
 | 单次求解的输入/输出形状 | `format.mbt:165-178`；`polynomial.mbt:133-139`；`bin/rootcover.mjs:31` | 结果端点用 `null` 表示无界（`format.mbt:172-178`），但初始盒仍必须有限（`polynomial.mbt:136-138`）。CLI 动态 import `../dist/engine.js`（`bin/rootcover.mjs:31`），产物缺失会直接失败。 |
 
 ## 3. 会失去什么

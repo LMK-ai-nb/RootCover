@@ -1,4 +1,23 @@
 ///|
+test "packaged parsers reject an incomplete expression" {
+  let source = "x \u0000"
+  let names = ["x"]
+  let expression_rejected = try {
+    ignore(@rootcover.parse_expression(source, names))
+    false
+  } catch {
+    @rootcover.Invalid(_) => true
+  }
+  let polynomial_rejected = try {
+    ignore(@rootcover.parse_polynomial(source, names))
+    false
+  } catch {
+    @rootcover.Invalid(_) => true
+  }
+  assert_true(expression_rejected && polynomial_rejected)
+}
+
+///|
 test "packaged public solver certifies an elementary root" {
   let names = ["x"]
   let system : @rootcover.System = {

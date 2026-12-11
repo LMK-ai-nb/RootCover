@@ -1,11 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {run_request} from '../dist/engine.js';
 const load=name=>JSON.parse(readFileSync(new URL(`../examples/${name}.json`,import.meta.url),'utf8'));
 const run=q=>JSON.parse(run_request(JSON.stringify(q)));
 const contains=(a,x)=>a[0]<=x&&x<=a[1];
+
+test('CLI verifies input encoding and binds the report to the original bytes', () => {
+  const source = readFileSync(new URL('../examples/geometry.json', import.meta.url));
+  const run = input => spawnSync(process.execPath, ['bin/rootcover.mjs','-','--echo-request'], {
+    input, encoding: 'utf8',
+  });
+  const valid = run(source);
+  assert.equal(valid.status, 0, valid.stderr);
+  const report = JSON.parse(valid.stdout);
+  assert.equal(report.request_source, source.toString('utf8'));
+  assert.equal(report.request_sha256, createHash('sha256').update(source).digest('hex'));
+
+  const invalid = run(Buffer.from([0xff]));
+  assert.equal(invalid.status, 2);
+  assert.equal(invalid.stdout, '');
+  assert.match(JSON.parse(invalid.stderr).error.message, /valid UTF-8/);
+});
 
 test('invalid expression endings return an input error in both solve modes', () => {
   const nul = String.fromCharCode(0);

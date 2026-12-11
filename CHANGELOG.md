@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.2 — 2026-12-11
+
+- Workbench shortcuts require a validated request. Exported reports retain the exact request text alongside the parsed request.
+- Keep the last verified browser session when editing a draft or attempting to start a replacement session that fails validation.
+- Reject invalid UTF-8 at the CLI input boundary and compute the request digest from the original bytes.
+- Test expression rejection from a separate module using the packaged library.
+
 ## 0.5.1 — 2026-12-11
 
 - Require both expression grammars to consume the entire input. An unsupported trailing code unit raises `Invalid` with its UTF-16 offset.

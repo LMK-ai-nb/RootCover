@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-let selected='robust_localization', worker=null, serial=0, loadId=0, last=null, request=null;
+let selected='robust_localization', worker=null, serial=0, loadId=0, last=null, request=null, requestSource=null;
 const descriptions={
   robot_workspace:'合成双连杆：末端坐标均落在 [0.98,1.02]，联合求解两个关节角范围。角度为弧度；不是机械安全认证。',
   thermal_parameters:'合成指数响应 a·exp(-k·t)+b：由三个有界观测和非负约束求 a、k、b 的可行范围；图中只显示前两维投影。',
@@ -37,8 +37,8 @@ async function load(name){
   try{
     const response=await fetch(`data/${name}.json`);
     if(!response.ok)throw new Error('无法读取示例');
-    const q=await response.json();if(id!==loadId)return;
-    $('#request').value=JSON.stringify(q,null,2);syncContractors(q);syncSearch(q);
+    const source=await response.text();if(id!==loadId)return;
+    $('#request').value=source;
     $('#case-description').textContent=descriptions[name] ?? '';
     $('#branch').hidden=name!=='calibration';$('#tolerance-band').hidden=name!=='calibration';
     document.querySelectorAll('[data-case]').forEach(b=>b.classList.toggle('active',b.dataset.case===name));run();
@@ -46,8 +46,9 @@ async function load(name){
 }
 function run(){
   serial++;last=null;$('#download').disabled=true;$('#status').textContent='正在求解…';$('#status').classList.remove('error');
-  try{request=JSON.parse($('#request').value);}catch{request=null;}
-  busy(true);if(!worker)resetWorker();worker.postMessage({id:serial,source:$('#request').value});
+  requestSource=$('#request').value;
+  try{request=JSON.parse(requestSource);}catch{request=null;}
+  busy(true);if(!worker)resetWorker();worker.postMessage({id:serial,source:requestSource});
 }
 function finish(result){
   busy(false);last=result;$('#raw').textContent=JSON.stringify(result,null,2);$('#root-list').replaceChildren();
@@ -117,7 +118,25 @@ function draw(r){
 for(const b of document.querySelectorAll('[data-case]'))b.onclick=()=>load(b.dataset.case);
 $('#run').onclick=run;$('#reset').onclick=()=>load(selected);
 $('#cancel').onclick=()=>{loadId++;serial++;stopWorker();busy(false);$('#status').textContent='已停止';$('#summary').textContent='计算已停止，可调整请求后再次运行。';};
-function modify(fn){try{const q=JSON.parse($('#request').value);fn(q);$('#request').value=JSON.stringify(q,null,2);run();}catch(e){finish({error:{message:e.message}});}}
+$('#request').addEventListener('input',()=>{
+  $('#download').disabled=true;
+  $('#status').classList.remove('error');
+  $('#status').textContent='请求已修改，请运行校验';
+});
+function modify(fn){
+  if(!last||last.error||$('#request').value!==requestSource){
+    finish({error:{message:'请先点击「运行」校验当前请求，再应用快捷选项。'}});
+    return;
+  }
+  try {
+    const updated=JSON.parse(requestSource);
+    fn(updated);
+    $('#request').value=JSON.stringify(updated,null,2);
+    run();
+  } catch(error) {
+    finish({error:{message:error.message}});
+  }
+}
 function syncContractors(q){const c=q.contractors??{propagation:true,newton:true};const p=c.propagation??true,n=c.newton??true;$('#contractors').value=p?(n?'joint':'propagation'):(n?'newton':'none');}
 function syncSearch(q){$('#search-strategy').value=q.search?.strategy??'dfs';$('#search-split').value=q.search?.split??'widest';}
 $('#search-strategy').onchange=()=>modify(q=>{q.search={...q.search,strategy:$('#search-strategy').value};});
@@ -131,7 +150,8 @@ $('#tolerance-band').onclick=()=>modify(q=>{
   q.options={...q.options,tolerance:0.001};
 });
 $('#download').onclick=()=>{
-  if(!last||last.error)return;
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({request,result:last},null,2)],{type:'application/json'}));a.download='rootcover-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  if(!last||last.error||$('#request').value!==requestSource)return;
+  const report={request,request_source:requestSource,result:last};
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='rootcover-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 load('robust_localization');

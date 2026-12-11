@@ -56,7 +56,13 @@ try{
   const session=resume!==undefined||checkpoint!==undefined||steps!==undefined;
   if(session&&(checkpoint===undefined||steps===undefined))throw new Error('Sessions require --steps and --checkpoint.');
   input=resume??input;if(input===undefined)throw new Error('Missing input file.');
-  const raw=readFileSync(input==='-'?0:input,'utf8');
+  const inputBytes=readFileSync(input==='-'?0:input);
+  let raw;
+  try {
+    raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(inputBytes);
+  } catch {
+    throw new Error('Input must be valid UTF-8.');
+  }
   if(raw.length>(resume!==undefined?4194304:262144))throw new Error('Input exceeds the supported size limit.');
   if(timeoutMs!==undefined&&session)throw new Error('--timeout-ms is not supported with sessions.');
   const started=Date.now();
@@ -83,7 +89,7 @@ try{
     if(session&&!result.error)saveCheckpoint(checkpoint,envelope.checkpoint,input,resume!==undefined);
   }
   if(timing)console.error(JSON.stringify({elapsed_ms:Date.now()-started}));
-  if(echoRequest&&!result.error){result.request=JSON.parse(raw);result.request_sha256=createHash('sha256').update(raw).digest('hex');}
+  if(echoRequest&&!result.error){result.request=JSON.parse(raw);result.request_source=raw;result.request_sha256=createHash('sha256').update(inputBytes).digest('hex');}
   console.log(JSON.stringify(result,null,2));
   process.exitCode=result.error?2:result.complete?0:1;
 }catch(error){

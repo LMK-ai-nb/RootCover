@@ -82,13 +82,15 @@ node bin/rootcover.mjs --resume robust.rootcover-checkpoint.json --steps 20000 -
 
 `mode:"roots"`或省略mode求方形系统；`mode:"feasibility"`求一般约束。约束可用`{"expression":"log(x)+y","range":[0.68,0.72]}`，或`{"expression":"x^2+y^2","relation":"<=","rhs":2}`。range与relation/rhs二选一；range的下/上端点null表示下/上无界，结果区间同理，null不代表数值0。初始box仍须有限。可用formula组合全部/任一/至少k条，search选择dfs/bfs、widest/scaled/smear及逐变量精度；见SET_ALGEBRA。
 
-CLI 支持 `--echo-request`（附原始 `request` 与按输入字节计算的 `request_sha256`）、`--timing`（把 `elapsed_ms` 写到 stderr，stdout 保持不变）与 `--timeout-ms N`（超时退出码 3，错误码 `TIMEOUT`；走 Worker，可打断同步计算）。`--timeout-ms` 与 `--steps` 会话不可同时使用。
+CLI 输入使用 UTF-8。`--echo-request` 附解析后的 `request`、原始输入文本 `request_source` 和基于实际输入字节的 `request_sha256`。从检查点恢复时，这三项对应输入的检查点文件。`--timing` 把 `elapsed_ms` 写到 stderr。`--timeout-ms N` 通过 Worker 限制单次计算，超时返回 `TIMEOUT` 和退出码 `3`，该选项适用于非会话模式。
 
 可加 `"contractors":{"propagation":true,"newton":true,"max_steps":256,"max_rounds":4}`。max_steps由全查询共享；耗尽后回到区间判定/细分，不丢待处理区域。`options`中的tolerance、max_assessments、max_depth继续有效。重复键、未知字段、任意函数调用、严格不等式及越界资源拒绝。
 
 ### 表达式完整性
 
 从 `0.5.1` 起，求解和会话入口均检查整个表达式。有效表达式末尾可带空格、制表符或换行。遇到非法尾随字符时，核心返回 `Invalid` 并给出从零开始的 UTF-16 位置，无求根或可行域结果。CLI 返回 `INVALID_REQUEST` 和退出码 `2`。创建、载入或恢复会话时出现同类错误会返回 `INVALID_SESSION`，已有会话可继续运行。请用修复版从原始请求重新计算曾由旧版解析的模型和会话。
+
+`0.5.2` 的网页快捷选项只作用于已通过求解入口校验的文本。手动修改后，先运行校验，再切换搜索或收缩选项。两个工作台的报告包含实际求解的 `request_source`，分步工作台会在新请求校验失败时保留上一份有效进度。
 
 ```text
 moon test --target js --deny-warn --package LMK-ai-nb/rootcover --file parser_wbtest.mbt
@@ -115,13 +117,13 @@ mpmath1.3.0仅用于100位独立验证。浏览器测试另需`pip install playw
 
 ### 回归与消费检查
 
-0.5 修复线程加载失败后的重试，普通浏览器验证的截图写入忽略的artifacts目录，不再改写文档图片。完整回归另包含真实Moon包的独立消费工程，每执行目标5项公开API检查；见[PACKAGE_CONSUMER](docs/PACKAGE_CONSUMER.md)。
+浏览器验证的截图写入 `artifacts/`。完整回归还包含独立工程从实际包归档调用公开 API，每个目标执行 6 项，其中一项复核修复后的表达式完整性。 [包消费说明](docs/PACKAGE_CONSUMER.md)
 
 ```text
 python scripts/consumer_check.py
 ```
 
-[十一月规则复核](docs/RULES_2026-11-14.md)、[逐项工程验收记录](docs/ACCEPTANCE_2026-11-14.md)。源码维护与发布记录分开，不以本地开发代替官方审核。
+十二月维护的改动与可复现证据见 [发布记录](docs/RELEASE.md)。十一月工程自查保留为 [历史记录](docs/ACCEPTANCE_2026-11-14.md)。
 
 ### 基准与测试口径
 
@@ -143,13 +145,12 @@ python scripts/consumer_check.py
 
 | 约束 | 实测 |
 | --- | --- |
-| 运行形态 | 浏览器与 CLI 使用同一 MoonBit 内核，当前以 --target js 构建：web/engine.js 598,278 B（约 584 KiB），gzip 89,215 B（约 87 KiB，Node zlib 默认级别），不含 WebAssembly、无外部 import/require/fetch；同一内核另有 wasm / wasm-gc / native 目标用于测试与包消费 |
+| 运行形态 | 浏览器与 CLI 共用 `--target js` 构建的 MoonBit 内核。同一内核另有 Wasm、Wasm GC 和 Native 目标用于测试与包消费。JS 文件大小随工具链变化 |
 | 外部运行时 | 无 Julia、无 JVM、无 BLAS/LAPACK、无网络；只依赖 MoonBit 标准库与 Node/浏览器 |
-| 启动与求解 | coupled32 约 0.14 s、nonlinear8 约 0.13 s、bratu25 约 0.16 s、design_window6 约 0.28 s、thermal_parameters 约 0.43 s（均含 Node 启动） |
 | 资源上限 | 1…32 变量、1…128 约束、AST 8192 节点、深度 64；预算耗尽返回未决，不返回错误结果 |
 | 确定性 | 同输入、同预算、同输出；证据以 JSON 导出，逐盒可复核 |
 
-这些数字说明"浏览器与 CLI 用同一内核、可给出可复核结果"，不是性能排名；与 Julia 实现的对照只比分类、一一匹配与包围，不比速度。可行域的体积覆盖率、连通分支与未决原因见 [ENVELOPE](docs/ENVELOPE.md)：盒数不能说明交付的是区域还是碎片。
+与 Julia 实现的对照覆盖分类、一一匹配和包围关系。可行域的体积覆盖率、连通分支与未决原因另有记录。 [可行域覆盖证据](docs/ENVELOPE.md)
 
 ## 为什么不直接调用 Julia / IBEX
 

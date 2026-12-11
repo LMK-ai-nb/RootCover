@@ -32,6 +32,7 @@ with sync_playwright() as p:
     with page.expect_download() as event:page.locator('#download').click()
     download=event.value;dest=ROOT/'artifacts/browser-report.json';download.save_as(dest)
     report=json.loads(dest.read_text(encoding='utf-8'));assert report['request']['box']==[[0,1]];assert report['result']['root_count']==1
+    assert report['request_source']==page.locator('#request').input_value()
     page.locator('[data-case="equilibrium"]').click();expect(page.locator('#status')).to_have_text('区域已解析');expect(page.locator('#root-count')).to_have_text('1')
     page.locator('[data-case="noisy_localization"]').click()
     expect(page.locator('#primary-label')).to_have_text('已确认可行盒')
@@ -74,7 +75,15 @@ with sync_playwright() as p:
     page.locator('#contractors').select_option('none')
     expect(page.locator('#status')).to_have_text('分辨率已达 · 有未决')
     assert json.loads(page.locator('#request').input_value())['contractors']=={'propagation':False,'newton':False}
-    page.locator('#request').fill('{"version":1,"version":1}');page.locator('#run').click();expect(page.locator('#status')).to_have_text('输入无效')
+    invalid_draft=page.locator('#request').input_value().replace('"version":', '"version":1,"version":', 1)
+    page.locator('#request').fill(invalid_draft)
+    expect(page.locator('#download')).to_be_disabled()
+    page.locator('#budget').click()
+    expect(page.locator('#summary')).to_contain_text('先点击')
+    expect(page.locator('#request')).to_have_value(invalid_draft)
+    expect(page.locator('#download')).to_be_disabled()
+    page.locator('#run').click();expect(page.locator('#status')).to_have_text('输入无效')
+    assert json.loads(page.locator('#raw').text_content())['error']['code']=='INVALID_REQUEST'
     page.locator('[data-case="geometry"]').click();expect(page.locator('#root-count')).to_have_text('2')
     q=json.loads(page.locator('#request').input_value());q['variables'][0]='<img src=x onerror=alert(1)>'
     page.locator('#request').fill(json.dumps(q));page.locator('#run').click();expect(page.locator('#status')).to_have_text('输入无效');assert page.locator('img').count()==0
@@ -144,6 +153,10 @@ with sync_playwright() as p:
     expect(session_page.locator('#session-assessments')).to_have_text('10')
     expect(session_page.locator('#session-request')).to_have_value(original_request)
     expect(session_page.locator('#session-save')).to_be_enabled()
+    session_page.locator('#session-file').set_input_files({'name':'invalid-utf8.json','mimeType':'application/json','buffer':b'\xff'})
+    expect(session_page.locator('#session-status')).to_contain_text('原进度仍保留')
+    expect(session_page.locator('#session-status')).to_contain_text('UTF-8',ignore_case=True)
+    expect(session_page.locator('#session-assessments')).to_have_text('10')
     session_page.locator('#session-steps').fill('7')
     session_page.locator('#session-continue').click()
     expect(session_page.locator('#session-assessments')).to_have_text('17')
@@ -157,17 +170,36 @@ with sync_playwright() as p:
     expect(session_page.locator('#session-assessments')).to_have_text('17')
     session_page.locator('#session-continue').click()
     expect(session_page.locator('#session-assessments')).to_have_text('117')
+    draft=json.loads(original_request)
+    draft['constraints'][0]['expression']='('
+    draft_text=json.dumps(draft)
+    session_page.locator('#session-request').fill(draft_text)
+    expect(session_page.locator('#session-status')).to_contain_text('草稿尚未求解')
+    session_page.locator('#session-start').click()
+    expect(session_page.locator('#session-status')).to_contain_text('原进度仍保留')
+    expect(session_page.locator('#session-assessments')).to_have_text('117')
+    expect(session_page.locator('#session-request')).to_have_value(draft_text)
+    expect(session_page.locator('#session-save')).to_be_enabled()
+    session_page.locator('#session-steps').fill('1')
+    session_page.locator('#session-continue').click()
+    expect(session_page.locator('#session-assessments')).to_have_text('118')
+    expect(session_page.locator('#session-request')).to_have_value(draft_text)
+    expect(session_page.locator('#session-status')).to_contain_text('结果对应原会话')
     with session_page.expect_download() as event:session_page.locator('#session-report').click()
     event.value.save_as(ROOT/'artifacts/browser-session-result.json')
     saved=json.loads((ROOT/'artifacts/browser-session-result.json').read_text())
     assert saved['result']['session']['coverage']=='verified_from_initial_box'
-    assert saved['result']['stats']['assessments']==117
+    assert saved['result']['stats']['assessments']==118
+    assert saved['request_source']==checkpoint['request']
+    assert saved['request']==json.loads(checkpoint['request'])
     session_page.screenshot(path=str(SHOTS/'session.png'),full_page=True)
     session_page.set_viewport_size({'width':390,'height':844})
     assert session_page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     session_page.screenshot(path=str(ROOT/'artifacts/session-mobile.png'),full_page=True)
     session_page.locator('#session-example').select_option('design_window6')
-    expect(session_page.locator('#session-status')).to_have_text('准备就绪')
+    expect(session_page.locator('#session-status')).to_contain_text('草稿尚未求解')
+    expect(session_page.locator('#session-assessments')).to_have_text('118')
+    expect(session_page.locator('#session-save')).to_be_enabled()
     assert len(json.loads(session_page.locator('#session-request').input_value())['variables']) == 6
     session_page.locator('#session-steps').fill('700')
     session_page.locator('#session-start').click()
