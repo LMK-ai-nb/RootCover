@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1 — 2026-12-11
+
+- Require both expression grammars to consume the entire input. An unsupported trailing code unit raises `Invalid` with its UTF-16 offset.
+- Verify rejection in both solve modes, in the CLI and when starting or loading a session. Failed parsing preserves the active session.
+- Keep the 24-container JSON limit with MoonBit 1.0 RC and restrict the JS bridge and reference probe to the JavaScript backend.
+
+### Earlier changes after 0.5.0
+
 - Result JSON: `status`, disjoint `counts` (inside/unknown/pending/excluded), `unresolved_count`, for feasible-set results, plus echoed `options`/`contractors` for both root and feasible-set results.
 - Docs: ABLATION (contractors on/off across six scenarios, tolerance ladder) and ENVELOPE (volume ratios, connected components, unresolved reasons).
 - Comparison now requires one-to-one matching between Julia cells and enclosures; per-model table added.

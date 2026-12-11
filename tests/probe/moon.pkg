@@ -3,6 +3,10 @@ import {
   "moonbitlang/core/json",
 }
 
+supported_targets = "js"
+
+pkgtype(kind: "foreign_library")
+
 options(
   link: { "js": { "exports": [ "probe", "nonlinear_probe" ], "format": "esm" } },
 )

@@ -73,23 +73,51 @@ fn j_only(o : Map[String, Json], keys : Array[String]) -> Unit raise RootError {
 }
 
 ///|
+// Bound container nesting before handing the complete document to the JSON parser.
+fn j_parse(source : String, invalid : String) -> Json raise RootError {
+  let mut depth = 0
+  let mut quoted = false
+  let mut escaped = false
+  for ch in source {
+    if quoted {
+      if escaped {
+        escaped = false
+      } else if ch == '\\' {
+        escaped = true
+      } else if ch == '"' {
+        quoted = false
+      }
+    } else {
+      match ch {
+        '"' => quoted = true
+        '{' | '[' => {
+          depth += 1
+          guard depth <= 24 else { raise Invalid(invalid) }
+        }
+        '}' | ']' => {
+          guard depth > 0 else { raise Invalid(invalid) }
+          depth -= 1
+        }
+        _ => ()
+      }
+    }
+  }
+  @json.parse(source, reject_duplicate_keys=true, preserve_number_repr=true) catch {
+    _ => raise Invalid(invalid)
+  }
+}
+
+///|
 /// Duplicate decoded keys, nonfinite numbers, unknown fields and oversized inputs are rejected.
 fn j_document(source : String) -> Map[String, Json] raise RootError {
   guard source.length() <= 262144 else {
     raise Invalid("request exceeds 256 Ki UTF-16 units")
   }
-  let value = @json.parse(
-    source,
-    max_nesting_depth=24,
-    reject_duplicate_keys=true,
-    preserve_number_repr=true,
-  ) catch {
-    _ =>
-      raise Invalid(
-        "invalid JSON, duplicate object key or nesting limit exceeded",
-      )
-  }
-  j_object(value)
+  j_object(
+    j_parse(
+      source, "invalid JSON, duplicate object key or nesting limit exceeded",
+    ),
+  )
 }
 
 ///|

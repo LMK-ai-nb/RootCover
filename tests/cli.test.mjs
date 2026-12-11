@@ -6,6 +6,28 @@ import {run_request} from '../dist/engine.js';
 const load=name=>JSON.parse(readFileSync(new URL(`../examples/${name}.json`,import.meta.url),'utf8'));
 const run=q=>JSON.parse(run_request(JSON.stringify(q)));
 const contains=(a,x)=>a[0]<=x&&x<=a[1];
+
+test('invalid expression endings return an input error in both solve modes', () => {
+  const nul = String.fromCharCode(0);
+  for (const mode of ['roots', 'feasibility']) {
+    const model = { version: 1, mode, variables: ['x'], box: [[0, 1]] };
+    const expression = `x ${nul}`;
+    if (mode === 'roots') model.equations = [expression];
+    else model.constraints = [{ expression, range: [0, 1] }];
+    const response = run(model);
+    assert.deepEqual(Object.keys(response).sort(), ['error', 'version']);
+    assert.equal(response.error.code, 'INVALID_REQUEST');
+    assert.match(response.error.message, /UTF-16 offset 2/);
+
+    const cli = spawnSync(process.execPath, ['bin/rootcover.mjs', '-'], {
+      input: JSON.stringify(model), encoding: 'utf8',
+    });
+    assert.ifError(cli.error);
+    assert.equal(cli.status, 2);
+    assert.deepEqual(JSON.parse(cli.stdout), response);
+  }
+});
+
 test('geometry returns both analytic intersections',()=>{
   const r=run(load('geometry'));assert.equal(r.complete,true);assert.equal(r.root_count,2);
   for(const v of [-1,1])assert(r.roots.some(b=>b.enclosure.every(a=>contains(a,v))));

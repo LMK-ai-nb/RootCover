@@ -35,3 +35,20 @@ test "decoded duplicate keys and fractional budget spelling are rejected" {
   }
   assert_eq(rejected, 5)
 }
+
+///|
+test "JSON depth counts containers and ignores escaped strings" {
+  let prefix =
+    #|{"note":"quoted \" [[[[[[[[[[[[[[[[[[[[[[[[ and backslash \\","data":
+  let within_limit = prefix + "[".repeat(23) + "null" + "]".repeat(23) + "}"
+  assert_true(j_document(within_limit).get("data") is Some(Array(_)))
+  let beyond_limit = prefix + "[".repeat(24) + "null" + "]".repeat(24) + "}"
+  let rejected = try {
+    ignore(j_document(beyond_limit))
+    false
+  } catch {
+    Invalid(message) =>
+      message == "invalid JSON, duplicate object key or nesting limit exceeded"
+  }
+  assert_true(rejected)
+}

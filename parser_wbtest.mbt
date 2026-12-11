@@ -35,3 +35,21 @@ test "parser stops adversarial nesting before stack exhaustion" {
   }
   assert_true(rejected)
 }
+
+///|
+test "both expression grammars require a complete input" {
+  let names = ["x"]
+  assert_true(parse_polynomial("x \t\r\n", names) is Variable(0))
+  assert_true(parse_expression("x \t\r\n", names) is Variable(0))
+  for tail in ["\u0000", "\u0000 ", "\u0000 + 1", "@", "\u00a0", "x"] {
+    let input = "x " + tail
+    let polynomial = Ok(parse_polynomial(input, names)) catch {
+      error => Err(error)
+    }
+    let nonlinear = Ok(parse_expression(input, names)) catch {
+      error => Err(error)
+    }
+    assert_true(polynomial is Err(Invalid(_)), msg=tail)
+    assert_true(nonlinear is Err(Invalid(_)), msg=tail)
+  }
+}

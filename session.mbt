@@ -422,17 +422,11 @@ fn decode_session_event(value : Json) -> SessionEvent raise RootError {
 /// are recomputed. Missing events leave pending regions, never false completion.
 pub fn restore_paving_session(source : String) -> PavingSession raise RootError {
   guard source.length() <= 4194304 else {
-    raise Invalid("checkpoint exceeds4 Mi UTF-16 units")
+    raise Invalid("checkpoint exceeds 4 Mi UTF-16 units")
   }
-  let raw = @json.parse(
-    source,
-    max_nesting_depth=24,
-    reject_duplicate_keys=true,
-    preserve_number_repr=true,
-  ) catch {
-    _ =>
-      raise Invalid("invalid checkpoint JSON, duplicate key or nesting limit")
-  }
+  let raw = j_parse(
+    source, "invalid checkpoint JSON, duplicate key or nesting limit",
+  )
   let o = j_object(raw)
   j_only(o, ["checkpoint_version", "kind", "request", "events"])
   guard j_integer(j_required(o, "checkpoint_version"), 1) == 1 &&

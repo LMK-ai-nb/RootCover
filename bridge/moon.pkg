@@ -2,6 +2,10 @@ import {
   "LMK-ai-nb/rootcover" @root,
 }
 
+supported_targets = "js"
+
+pkgtype(kind: "foreign_library")
+
 options(
   link: {
     "js": { "exports": [ "run_request", "run_session" ], "format": "esm" },

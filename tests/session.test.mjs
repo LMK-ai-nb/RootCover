@@ -10,6 +10,26 @@ const call=(source,steps,action)=>JSON.parse(run_session(typeof source==='string
 const plain=result=>{const r=structuredClone(result);delete r.session;return r;};
 const linear=()=>({version:1,mode:'feasibility',variables:['x'],constraints:[{expression:'x',range:[.2,.8]}],box:[[0,1]],contractors:{propagation:false,newton:false},options:{tolerance:1/64,max_assessments:500},search:{strategy:'bfs'}});
 
+test('invalid expression endings cannot start or replace a valid session', () => {
+  const valid = linear();
+  const original = call(valid, 1, 'start');
+  const invalid = linear();
+  invalid.constraints[0].expression += String.fromCharCode(0);
+  const checkpoint = { ...original.checkpoint, request: JSON.stringify(invalid) };
+
+  for (const [action, input, steps] of [
+    ['start', invalid, 1], ['restore', checkpoint, 1], ['load', checkpoint, 0],
+  ]) {
+    const result = call(input, steps, action);
+    assert.deepEqual(Object.keys(result), ['error']);
+    assert.equal(result.error.code, 'INVALID_SESSION');
+    assert.match(result.error.message, /UTF-16 offset 1/);
+  }
+
+  const advanced = call('', 1, 'advance');
+  assert.deepEqual(advanced, call(valid, 2, 'start'));
+});
+
 test('sessions match uninterrupted solving for six nonlinear scenarios under DFS and BFS',()=>{
   for(const name of ['robot_workspace','thermal_parameters','mixed_process','robust_localization','design_alternatives','scaled_parameters'])for(const strategy of ['dfs','bfs']){
     const q=load(name);q.search={...q.search,strategy};let envelope=call(q,7,'start');assert(!envelope.error,JSON.stringify(envelope));

@@ -39,7 +39,7 @@ node bin/rootcover.mjs examples/design_window6.json
 node scripts/serve.mjs
 ```
 
-浏览器打开 http://127.0.0.1:4188 。网页、CLI 和 typed API 共享内核；Worker 计算支持停止、编辑请求、导出及传播/Newton/联合机制切换。CLI 退出码 0 表示全部分类，1 表示仍有未决，2 表示错误；上列可行域示例中 robot_workspace、thermal_parameters、mixed_process、robust_localization、design_alternatives、scaled_parameters、design_window6 退出 1 是预期结果，robot_roots、coupled32、nonlinear8、bratu25 退出 0。Mooncakes 当前为 0.5.0：`moon add LMK-ai-nb/rootcover@0.5.0`；也可按上述命令从源码运行。coupled32.json 是 32 变量链式系统，1 次评估得到 1 个唯一根包围、退出 0；nonlinear8.json 是 8 变量三角耦合系统，1 个唯一根、无未决、退出 0；bratu25.json 是 5×5 Bratu 边值问题的二维五点耦合离散（25 变量 25 方程），4 次评估给出唯一性证书；design_window6.json 是 6 变量、5 条非方约束、至少 4 条成立的组合可行域，750 内盒 / 1798 未决。它们都是合成模型，不代表稠密或工业规模。
+浏览器打开 http://127.0.0.1:4188 。网页、CLI 和 typed API 共享内核；Worker 计算支持停止、编辑请求、导出及传播/Newton/联合机制切换。CLI 退出码 0 表示全部分类，1 表示仍有未决，2 表示错误；上列可行域示例中 robot_workspace、thermal_parameters、mixed_process、robust_localization、design_alternatives、scaled_parameters、design_window6 退出 1 是预期结果，robot_roots、coupled32、nonlinear8、bratu25 退出 0。本页的解析修复适用于 `0.5.1` 起的源码。包版本见 [Mooncakes](https://mooncakes.io/docs/LMK-ai-nb/rootcover)。coupled32.json 是 32 变量链式系统，1 次评估得到 1 个唯一根包围、退出 0；nonlinear8.json 是 8 变量三角耦合系统，1 个唯一根、无未决、退出 0；bratu25.json 是 5×5 Bratu 边值问题的二维五点耦合离散（25 变量 25 方程），4 次评估给出唯一性证书；design_window6.json 是 6 变量、5 条非方约束、至少 4 条成立的组合可行域，750 内盒 / 1798 未决。它们都是合成模型，不代表稠密或工业规模。
 
 ## 能力与版本说明
 
@@ -86,6 +86,16 @@ CLI 支持 `--echo-request`（附原始 `request` 与按输入字节计算的 `r
 
 可加 `"contractors":{"propagation":true,"newton":true,"max_steps":256,"max_rounds":4}`。max_steps由全查询共享；耗尽后回到区间判定/细分，不丢待处理区域。`options`中的tolerance、max_assessments、max_depth继续有效。重复键、未知字段、任意函数调用、严格不等式及越界资源拒绝。
 
+### 表达式完整性
+
+从 `0.5.1` 起，求解和会话入口均检查整个表达式。有效表达式末尾可带空格、制表符或换行。遇到非法尾随字符时，核心返回 `Invalid` 并给出从零开始的 UTF-16 位置，无求根或可行域结果。CLI 返回 `INVALID_REQUEST` 和退出码 `2`。创建、载入或恢复会话时出现同类错误会返回 `INVALID_SESSION`，已有会话可继续运行。请用修复版从原始请求重新计算曾由旧版解析的模型和会话。
+
+```text
+moon test --target js --deny-warn --package LMK-ai-nb/rootcover --file parser_wbtest.mbt
+node scripts/build.mjs
+node --test --test-name-pattern "invalid expression endings" tests/cli.test.mjs tests/session.test.mjs
+```
+
 ## 正确理解结果
 
 唯一性仍须严格Krawczyk证据，Newton/传播负责排除和收缩。每个可行内盒中所有点满足约束；内盒∪未决包围全部可行点。未决不是可行点，盒数不是解数。显式formula时内盒证明整个正公式成立，不要求每条原子都成立；逐原子证据会导出。complete、resolution_met和收缩固定点状态分别解释。可行域结果 JSON 现在给出 status（satisfied / unsatisfiable / unknown）、互斥的 counts（inside / unknown / pending / excluded）与 unresolved_count；根结果与可行域结果都回显本次实际生效的 options 与 contractors，复现不需要猜默认值。
@@ -117,7 +127,7 @@ python scripts/consumer_check.py
 
 实际运行Julia1.13.3 / IntervalRootFinding.jl0.7.2：20模型、Newton和Krawczyk共40次；16常规模型唯一根数量吻合，3奇异/边界模型均未决，极点处理有一处已披露差异。不是全API兼容或速度排名。[基准与复现](docs/BASELINE.md)。
 
-MoonBit 测试在 wasm、wasm-gc、js 各 65 项通过（同一测试集，不折算为 195 个用例）；native 由 CI 的 verify.py --native 执行，本机无 MSVC，未本地实跑。另有 35 项 CLI、8 项会话 JS/CLI 通过。旧Fraction核对继续覆盖2800组算术、182系统、513份根证据；高精度函数/导数、134模型在三种机制下共402次收缩保留继续通过。正公式另有54模型、284份精确内盒证据、162次配置收缩及24组搜索策略验证；会话另有48模型、548份状态、9074次精确内盒核对及44791次可行样本覆盖检查。有限测试不是形式化证明。
+`0.5.0` 的基线验证记录包括 65 项 MoonBit 测试、35 项 CLI 测试和 8 项会话测试。当前提交的结果可按上方验证命令复跑，也可核对对应的 [GitHub Actions](https://github.com/LMK-ai-nb/RootCover/actions)。Fraction 核对覆盖 2800 组算术、182 个系统和 513 份根证据。初等函数测试覆盖区间值与导数，以及 134 个模型的 402 次收缩保留。正公式和会话另有精确参考核对。
 
 ## 技术路线为什么能解决这个问题
 

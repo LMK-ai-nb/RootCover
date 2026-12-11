@@ -15,7 +15,8 @@ fn Parser::peek(self : Parser) -> Int32 {
     self.pos = self.pos + 1
   }
   if self.pos == self.source.length() {
-    0
+    // The end marker is outside the range of UTF-16 code units, including NUL.
+    -1
   } else {
     self.source[self.pos].to_int()
   }
@@ -222,11 +223,7 @@ pub fn parse_polynomial(
   }
   let p = { source, names, pos: 0, nodes: 0, depth: 0, allow_functions: false, }
   let e = p.sum()
-  guard p.peek() == 0 else {
-    raise Invalid(
-      "unexpected token; implicit multiplication, division and functions are unsupported",
-    )
-  }
+  p.require_end()
   let _ = check_expr(e, names.length(), 0, Ref(0))
   e
 }
@@ -243,7 +240,14 @@ pub fn parse_expression(
   }
   let p = { source, names, pos: 0, nodes: 0, depth: 0, allow_functions: true, }
   let e = p.sum()
-  guard p.peek() == 0 else { raise Invalid("unexpected expression token") }
+  p.require_end()
   let _ = check_expr(e, names.length(), 0, Ref(0))
   e
+}
+
+///|
+fn Parser::require_end(self : Parser) -> Unit raise RootError {
+  guard self.peek() == -1 else {
+    raise Invalid("unexpected expression token at UTF-16 offset \{self.pos}")
+  }
 }
